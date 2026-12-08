@@ -247,6 +247,12 @@ details.help p { margin: 0 0 14px; }
 .mine { color: var(--sub); font-size: 15px; margin: 0 0 8px; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
 
+.segs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 22px 0 0; padding: 4px; background: var(--surface); border-radius: var(--r-ctl); }
+.seg { min-height: 48px; padding: 6px 8px; font: inherit; font-size: 15px; font-weight: 700; color: var(--sub); background: none; border: 0; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; line-height: 1.25; }
+.seg span { color: var(--mute); font-weight: 800; }
+.seg[aria-selected="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(25, 31, 40, 0.12); }
+.seg[aria-selected="true"] span { color: var(--blue); }
+
 .filters {
   display: flex;
   gap: 8px;

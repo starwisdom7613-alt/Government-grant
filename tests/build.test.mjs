@@ -25,6 +25,7 @@ test('목록 항목의 기본 모양', () => {
       groups: { family: [], household: ['JA0412'], school: [], work: [], farm: [], biz: [] },
     },
     aud: 'p',
+    views: 12345,
   });
 });
 
@@ -187,4 +188,11 @@ test('사용자구분이 비었거나 모르는 값이면 aud를 넣지 않는�
 test('견본 데이터는 모두 개인용이다', () => {
   const r = assemble(sample.list, sample.detail, sample.conditions, sample.cache, NOW);
   assert.ok(r.index.items.every((i) => i.aud === 'p'));
+});
+
+test('조회수를 views로 담는다. 숫자가 아니거나 음수면 0', () => {
+  assert.equal(item('A001').views, 12345);
+  assert.equal(item('B002').views, 678);
+  assert.equal(item('C003').views, 0);
+  assert.equal(item('D004').views, 0);
 });

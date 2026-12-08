@@ -123,6 +123,20 @@ test('사업자 전용이어도 다른 조건은 그대로 따진다', () => {
   assert.equal(ok(biz, me({ tags: ['JA1102'] })), false);
 });
 
+test('사업자 보기에서는 가게·창업 상황을 안 골라도 사업자 지원금이 해당된다', () => {
+  const biz = item({ aud: 'b' });
+  assert.equal(matchItem(biz, me({ tags: [] }), { business: true }).ok, true);
+  assert.equal(matchItem(item({ aud: 'b', sido: '부산광역시' }), me(), { business: true }).ok, false);
+});
+
+test('audienceOf: 개인용·사업자용 어느 쪽 목록에 들어가는지', async () => {
+  const { audienceOf } = await import('../site/match.js');
+  assert.deepEqual(audienceOf({ aud: 'p' }), { personal: true, business: false });
+  assert.deepEqual(audienceOf({ aud: 'b' }), { personal: false, business: true });
+  assert.deepEqual(audienceOf({ aud: 'pb' }), { personal: true, business: true });
+  assert.deepEqual(audienceOf({}), { personal: true, business: false });
+});
+
 test('regionsFrom: 17개 시·도와 전국 시·군·구가 항상 있다', () => {
   const r = regionsFrom([]);
   assert.equal(Object.keys(r).length, 17);

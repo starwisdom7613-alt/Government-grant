@@ -55,6 +55,7 @@ export function assemble(list, details, conds, cache, now) {
       cond: normalizeConditions(condById.get(id)),
       ...(summary?.short ? { short: summary.short } : {}),
       ...(audience(svc.사용자구분) ? { aud: audience(svc.사용자구분) } : {}),
+      views: Number.isFinite(Number(svc.조회수)) && Number(svc.조회수) > 0 ? Math.floor(Number(svc.조회수)) : 0,
     });
 
     outDetails.push({

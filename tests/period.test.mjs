@@ -84,3 +84,32 @@ test('sortResults: 지역을 모르는 지원금은 전국 지원금 뒤', () =>
   const r = (id, regionKnown) => ({ it: { id, type: '현금', deadline: '상시', sido: null, sigungu: null, regionKnown }, m: { ok: true, badges: [] } });
   assert.deepEqual(sortResults([r('unknown', false), r('national', true)], TODAY).map((x) => x.it.id), ['national', 'unknown']);
 });
+
+test('needScore: 조회수가 많을수록, 생활에 급한 분야일수록 높다', async () => {
+  const { needScore } = await import('../site/match.js');
+  assert.ok(needScore({ views: 100000, field: '문화·환경' }) > needScore({ views: 100, field: '문화·환경' }));
+  assert.ok(needScore({ views: 1000, field: '생활안정' }) > needScore({ views: 1000, field: '문화·환경' }));
+  assert.ok(needScore({ views: 50000, field: '문화·환경' }) > needScore({ views: 500, field: '생활안정' }));
+  assert.equal(needScore({}), needScore({ views: 0, field: '없는 분야' }));
+  assert.ok(Number.isFinite(needScore({ views: 'abc', field: undefined })));
+});
+
+test('sortResults: 같은 조건이면 조회수 많고 필요한 것부터', () => {
+  const r = (id, views, field = '생활안정') => ({
+    it: { id, type: '현금', deadline: '상시신청', field, views, sido: null, sigungu: null, regionKnown: true }, m: { ok: true, badges: [] },
+  });
+  const sorted = sortResults([r('low', 10), r('high', 90000), r('mid', 3000), r('mid-culture', 3000, '문화·환경')], TODAY).map((x) => x.it.id);
+  assert.deepEqual(sorted, ['high', 'mid', 'mid-culture', 'low']);
+});
+
+test('sortResults: 조회수는 지역·신청 기간 순서를 넘지 못한다', () => {
+  const r = (id, views, deadline, sido) => ({
+    it: { id, type: '현금', deadline, field: '생활안정', views, sido: sido ?? null, sigungu: null, regionKnown: true }, m: { ok: true, badges: [] },
+  });
+  const sorted = sortResults([
+    r('national-popular', 999999, '상시신청'),
+    r('national-open', 5, '2026.12.1.~2026.12.31.'),
+    r('local-quiet', 1, '상시신청', '서울특별시'),
+  ], TODAY).map((x) => x.it.id);
+  assert.deepEqual(sorted, ['local-quiet', 'national-open', 'national-popular']);
+});

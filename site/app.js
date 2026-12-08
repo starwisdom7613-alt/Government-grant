@@ -1,5 +1,5 @@
 // 화면 흐름: 질문 4개 → 결과 → 상세. 모든 판정은 이 브라우저 안에서 한다.
-import { matchItem, regionsFrom, supportKind, sortResults } from './match.js';
+import { matchItem, regionsFrom, supportKind, sortResults, audienceOf } from './match.js';
 import { splitText, typeLabel, applyLinks, contacts } from './format.js';
 import { periodStatus } from './period.js';
 import { encodeState, decodeState, viewOf } from './state.js';
@@ -17,13 +17,14 @@ let currentView = null;
 // 결과 화면에서 보던 자리: 고른 분야, 펼친 개수, 스크롤 위치.
 // 카드에 들어갔다 나와도, 새로 고침해도 그대로 돌아오게 이 기기에만 잠깐 기억한다.
 const PLACE_KEY = 'jw-place';
-const freshPlace = (key) => ({ key, filter: null, shown: PAGE_SIZE, y: 0, x: 0 });
+const freshPlace = (key) => ({ key, tab: 'p', filter: null, shown: PAGE_SIZE, y: 0, x: 0 });
 let place = freshPlace(null);
 try {
   const saved = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null');
   if (saved && typeof saved === 'object' && typeof saved.key === 'string') {
     place = {
       key: saved.key,
+      tab: saved.tab === 'b' ? 'b' : 'p',
       filter: typeof saved.filter === 'string' ? saved.filter : null,
       shown: Number.isInteger(saved.shown) && saved.shown >= PAGE_SIZE ? saved.shown : PAGE_SIZE,
       y: Number(saved.y) > 0 ? Number(saved.y) : 0,
@@ -261,8 +262,18 @@ function viewIncome() {
 
 // --- 결과 ---------------------------------------------------------------
 
-function matched() {
-  return sortResults(items.map((it) => ({ it, m: matchItem(it, answers) })).filter((r) => r.m.ok));
+// 개인이 받는 지원(p)과 사업자가 받는 지원(b)을 따로 찾는다
+function matched(tab) {
+  const business = tab === 'b';
+  return sortResults(items
+    .filter((it) => (business ? audienceOf(it).business : audienceOf(it).personal))
+    .map((it) => ({ it, m: matchItem(it, answers, { business }) }))
+    .filter((r) => r.m.ok));
+}
+
+function viewCount(n) {
+  if (!n) return null;
+  return n >= 10000 ? `조회 ${(n / 10000).toFixed(1).replace(/\.0$/, '')}만` : `조회 ${n.toLocaleString('ko-KR')}`;
 }
 
 // 긴 글을 문단으로 나눠 보여 준다. 한 문단이면 그냥 글, 여러 문단이면 목록.
@@ -308,23 +319,24 @@ function card({ it, m }) {
       it.short ? el('p', { class: 'short', text: it.short }) : null,
       el('p', { class: 'line', text: it.line }),
       tagList(it, m.badges),
-      el('p', { class: 'org', text: it.org }),
+      el('p', { class: 'org', text: [it.org, viewCount(it.views)].filter(Boolean).join(' · ') }),
     ));
 }
 
 function viewResults(restore = true) {
-  const all = matched();
-  const fields = [...new Set(all.map((r) => r.it.field))].sort((a, b) => a.localeCompare(b, 'ko'));
   // 답이 바뀌었으면 보던 자리는 버리고 처음부터
   const key = encodeState(answers);
   if (place.key !== key) place = freshPlace(key);
+  const lists = { p: matched('p'), b: matched('b') };
+  const all = lists[place.tab];
+  const fields = [...new Set(all.map((r) => r.it.field))].sort((a, b) => a.localeCompare(b, 'ko'));
   if (place.filter && !fields.includes(place.filter)) place.filter = null;
   const list = place.filter ? all.filter((r) => r.it.field === place.filter) : all;
   if (place.shown > PAGE_SIZE && place.shown - PAGE_SIZE >= list.length) place.shown = PAGE_SIZE;
 
   setTopAction(el('button', { class: 'link', type: 'button', text: '답 고치기', onclick: () => go('region') }));
 
-  if (all.length === 0) {
+  if (lists.p.length === 0 && lists.b.length === 0) {
     show(
       el('p', { class: 'mine', text: mineLine() }),
       el('h1', { text: '조건에 맞는 지원금을 찾지 못했어요' }),
@@ -346,6 +358,17 @@ function viewResults(restore = true) {
       }
     },
   });
+
+  const tabButton = (tab, label) => el('button', {
+    class: 'seg', type: 'button', role: 'tab', 'aria-selected': String(place.tab === tab),
+    onclick: () => {
+      if (place.tab === tab) return;
+      place = { ...freshPlace(key), tab };
+      viewResults();
+    },
+  }, label, el('span', { text: String(lists[tab].length) }));
+  const tabs = el('div', { class: 'segs', role: 'tablist', 'aria-label': '누가 받는 지원인지' },
+    tabButton('p', '개인이 받는 지원'), tabButton('b', '사업자가 받는 지원'));
 
   const chip = (label, value, count) => el('button', {
     class: 'choice', type: 'button', text: `${label} ${count}`, 'aria-pressed': String(place.filter === value),
@@ -376,15 +399,24 @@ function viewResults(restore = true) {
   const rest = list.length - place.shown;
   show(
     el('p', { class: 'mine', text: mineLine() }),
-    el('h1', {}, '받을 수 있는 지원금', el('br'), el('span', { class: 'num', text: `${all.length}개` }), '를 찾았어요'),
+    el('h1', {}, place.tab === 'b' ? '사업자가 받을 수 있는 지원금' : '받을 수 있는 지원금', el('br'), el('span', { class: 'num', text: `${all.length}개` }), '를 찾았어요'),
     el('div', { class: 'tools' }, copy),
+    tabs,
+    all.length === 0
+      ? el('div', { class: 'empty' }, el('p', { style: 'margin:0', text: place.tab === 'b'
+        ? '이 지역과 조건에 맞는 사업자 지원을 찾지 못했어요.'
+        : '개인이 받는 지원을 찾지 못했어요. 해당하는 상황을 더 골라 보세요.' }))
+      : null,
+    place.tab === 'b' && all.length > 0
+      ? el('p', { class: 'note', style: 'margin-top:12px', text: '소상공인·법인·단체가 받는 지원이에요. 질문 3에서 "자영업"이나 "창업 준비"를 고르면 더 정확해져요.' })
+      : null,
     fields.length > 1
       ? el('div', { class: 'filters', role: 'group', 'aria-label': '분야로 거르기' },
         chip('전체', null, all.length),
         fields.map((f) => chip(f, f, all.filter((r) => r.it.field === f).length)))
       : null,
     sections,
-    el('p', { class: 'note', text: '받을 가능성이 있는 지원금이에요. 실제로 받을 수 있는지는 신청하는 곳에서 심사해요.' }),
+    all.length > 0 ? el('p', { class: 'note', text: '많이 찾아본 지원금이 먼저 나와요. 받을 가능성이 있는 지원금이고, 실제로 받을 수 있는지는 신청하는 곳에서 심사해요.' }) : null,
     rest > 0
       ? el('div', { class: 'actions' }, el('button', {
         class: 'primary', type: 'button', text: `${Math.min(rest, PAGE_SIZE)}개 더 보기`,
