@@ -75,3 +75,68 @@ test('sortResults: 돈으로 받는 지원이 맨 위, 그 안에서는 우리 �
   ]).map((x) => x.it.id);
   assert.deepEqual(sorted, ['cash-local', 'cash-national', 'cash-national-badge', 'service-local', 'service-national', 'loan']);
 });
+
+test('applyLinks: 그 지원금의 정부24 페이지가 첫 번째, 기관 사이트가 두 번째', async () => {
+  const { applyLinks } = await import('../site/format.js');
+  const links = applyLinks({ applyUrl: 'https://www.hometax.go.kr', detailUrl: 'https://plus.gov.kr/portal/x?svcId=1' });
+  assert.deepEqual(links, [
+    { url: 'https://plus.gov.kr/portal/x?svcId=1', label: '정부24에서 신청·확인하기', primary: true },
+    { url: 'https://www.hometax.go.kr', label: '신청 사이트 열기 (hometax.go.kr)', primary: false },
+  ]);
+});
+
+test('applyLinks: 하나만 있으면 그것이 큰 버튼', async () => {
+  const { applyLinks } = await import('../site/format.js');
+  assert.deepEqual(applyLinks({ applyUrl: null, detailUrl: 'https://plus.gov.kr/a' }), [
+    { url: 'https://plus.gov.kr/a', label: '정부24에서 신청·확인하기', primary: true },
+  ]);
+  assert.deepEqual(applyLinks({ applyUrl: 'https://www.bokjiro.go.kr/apply', detailUrl: null }), [
+    { url: 'https://www.bokjiro.go.kr/apply', label: '신청 사이트 열기 (bokjiro.go.kr)', primary: true },
+  ]);
+});
+
+test('applyLinks: https가 아니거나 이상한 주소는 버린다', async () => {
+  const { applyLinks } = await import('../site/format.js');
+  assert.deepEqual(applyLinks({ applyUrl: 'javascript:alert(1)', detailUrl: 'http://plus.gov.kr/a' }), []);
+  assert.deepEqual(applyLinks({ applyUrl: 'https://', detailUrl: undefined }), []);
+  assert.deepEqual(applyLinks(null), []);
+});
+
+test('applyLinks: 두 주소가 같으면 한 번만', async () => {
+  const { applyLinks } = await import('../site/format.js');
+  assert.equal(applyLinks({ applyUrl: 'https://plus.gov.kr/a', detailUrl: 'https://plus.gov.kr/a' }).length, 1);
+});
+
+test('contacts: "부서/전화번호" 모양에서 이름과 번호를 뽑는다', async () => {
+  const { contacts } = await import('../site/format.js');
+  assert.deepEqual(contacts('해양수산부 수산정책실 어선안전정책과/051-773-5555'), [
+    { name: '해양수산부 수산정책실 어선안전정책과', phone: '051-773-5555', tel: '0517735555' },
+  ]);
+});
+
+test('contacts: 여러 곳이 ||로 이어져 있으면 각각 뽑고 같은 번호는 한 번만', async () => {
+  const { contacts } = await import('../site/format.js');
+  assert.deepEqual(contacts('보건복지상담센터/129||주민센터/02-123-4567||콜센터/129').map((c) => c.phone), ['129', '02-123-4567']);
+});
+
+test('contacts: 대표번호, 괄호 지역번호, 띄어 쓴 번호도 읽는다', async () => {
+  const { contacts } = await import('../site/format.js');
+  assert.equal(contacts('고용노동부 고객상담센터/1350')[0].tel, '1350');
+  assert.equal(contacts('주택도시기금 1566-9009')[0].phone, '1566-9009');
+  assert.equal(contacts('구청 복지과 (02)2345-6789')[0].tel, '0223456789');
+  assert.equal(contacts('군청/043 - 830 - 3114')[0].tel, '0438303114');
+  assert.equal(contacts('☎ 044-200-5114')[0].phone, '044-200-5114');
+});
+
+test('contacts: 전화번호가 없으면 빈 배열', async () => {
+  const { contacts } = await import('../site/format.js');
+  assert.deepEqual(contacts('해당지역 지자체(세무서)/관할 세무서'), []);
+  assert.deepEqual(contacts('2026년 1월 15일 34세 이하 300만원'), []);
+  assert.deepEqual(contacts(''), []);
+  assert.deepEqual(contacts(undefined), []);
+});
+
+test('contacts: 이름이 없으면 기본 이름을 쓴다', async () => {
+  const { contacts } = await import('../site/format.js');
+  assert.deepEqual(contacts('044-200-5114', '국토교통부'), [{ name: '국토교통부', phone: '044-200-5114', tel: '0442005114' }]);
+});

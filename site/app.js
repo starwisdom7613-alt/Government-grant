@@ -1,6 +1,6 @@
 // 화면 흐름: 질문 4개 → 결과 → 상세. 모든 판정은 이 브라우저 안에서 한다.
 import { matchItem, regionsFrom, supportKind, sortResults } from './match.js';
-import { splitText, typeLabel } from './format.js';
+import { splitText, typeLabel, applyLinks, contacts } from './format.js';
 import { encodeState, decodeState, viewOf } from './state.js';
 import { TAG_SECTIONS, INCOME_OPTIONS, MEDIAN_INCOME } from './codes.js';
 
@@ -401,8 +401,10 @@ async function viewDetail(id) {
     ['어디서 신청하나요', s?.where || raw.신청방법],
   ].filter(([, v]) => v);
 
-  const url = d?.applyUrl || d?.detailUrl;
-  const safeUrl = typeof url === 'string' && url.startsWith('https://') ? url : null;
+  const links = applyLinks(d);
+  const phones = contacts(raw.문의처, it.org).slice(0, 2);
+  const how = raw.신청방법 || '';
+  const visit = /방문/.test(how) && !/온라인|인터넷|누리집|홈페이지/.test(how);
   const rawRows = [['지원대상', raw.지원대상], ['선정기준', raw.선정기준], ['지원내용', raw.지원내용],
     ['신청방법', raw.신청방법], ['신청기한', raw.신청기한], ['구비서류', raw.구비서류], ['문의처', raw.문의처]]
     .filter(([, v]) => v);
@@ -424,10 +426,15 @@ async function viewDetail(id) {
         rawRows.map(([k, v]) => [el('h3', { text: k }), paragraphs(v)]))
       : null,
     d?.updated ? el('p', { class: 'note', text: `이 정보가 마지막으로 바뀐 날 ${d.updated}` }) : null,
-    safeUrl
-      ? el('div', { class: 'actions' },
-        el('a', { class: 'primary', href: safeUrl, target: '_blank', rel: 'noopener noreferrer', text: d.applyUrl ? '신청하러 가기' : '정부24에서 자세히 보기' }))
-      : el('p', { class: 'note', text: '온라인 신청 주소가 없어요. 문의처나 가까운 주민센터에 물어보세요.' }),
+    visit ? el('p', { class: 'note', text: '이 지원금은 직접 방문해서 신청해요. 가기 전에 문의처에 전화해 준비할 서류를 확인하세요.' }) : null,
+    links.length > 1 ? el('p', { class: 'note', text: '정부24 페이지에 이 지원금의 신청 버튼과 자세한 안내가 있어요. 기관 사이트는 대표 화면으로 열려요.' }) : null,
+    links.length === 0 && phones.length === 0
+      ? el('p', { class: 'note', text: raw.문의처 ? `온라인 신청 주소가 없어요. 문의처: ${raw.문의처.replace(/\|\|/g, ', ')}` : '온라인 신청 주소가 없어요. 가까운 주민센터에 물어보세요.' })
+      : el('div', { class: 'actions stack' },
+        links.map((l) => el('a', { class: l.primary ? 'primary' : 'ghost', href: l.url, target: '_blank', rel: 'noopener noreferrer', text: l.label })),
+        phones.map((c, i) => el('a', { class: links.length === 0 && i === 0 ? 'primary call' : 'ghost call', href: `tel:${c.tel}` },
+          el('span', { class: 'call-num', text: `전화 문의 ${c.phone}` }),
+          c.name ? el('span', { class: 'call-name', text: c.name }) : null))),
   );
 }
 
