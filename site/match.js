@@ -1,5 +1,6 @@
 // 지원금 하나가 사용자 답에 맞는지 판정한다. 브라우저 안에서만 돈다.
 import { SIDO, SIGUNGU } from './codes.js';
+import { periodStatus, seoulToday, PERIOD_RANK } from './period.js';
 
 const BIZ_TAGS = ['JA1101', 'JA1102', 'JA1103'];
 
@@ -73,11 +74,20 @@ export function isCash(type) {
 
 const KIND_RANK = { cash: 0, insurance: 1, other: 2 };
 
-// 결과 순서: 돈으로 받는 지원 → 보험 → 그 밖. 그 안에서는 우리 동네, 확인할 조건이 적은 것 먼저.
-export function sortResults(rows) {
-  const key = (r) => [KIND_RANK[supportKind(r.it.type)], r.it.sido ? 0 : 1, r.m.badges.length];
+// 결과 순서: 돈으로 받는 지원 → 보험 → 그 밖.
+// 그 안에서는 지금 신청 기간인 것(마감이 가까운 순) → 언제나 신청 → 날짜 모름 → 기간 지남,
+// 그다음 우리 동네, 확인할 조건이 적은 것 순.
+export function sortResults(rows, today = seoulToday()) {
+  const key = (r) => {
+    const p = periodStatus(r.it.deadline, today);
+    const end = p.end ? p.end.y * 10000 + p.end.m * 100 + p.end.d : 0;
+    return [KIND_RANK[supportKind(r.it.type)], PERIOD_RANK[p.status], end, r.it.sido ? 0 : 1, r.m.badges.length];
+  };
   return rows
     .map((r, i) => ({ r, i, k: key(r) }))
-    .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2] || a.i - b.i)
+    .sort((a, b) => {
+      for (let n = 0; n < a.k.length; n++) if (a.k[n] !== b.k[n]) return a.k[n] - b.k[n];
+      return a.i - b.i;
+    })
     .map((x) => x.r);
 }

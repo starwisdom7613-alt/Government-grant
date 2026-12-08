@@ -297,7 +297,8 @@ details.help p { margin: 0 0 14px; }
 .tag.when { background: var(--blue-soft); color: var(--blue); }
 .tag.warn { background: var(--amber-soft); color: var(--amber-ink); }
 .tag.place { background: var(--ink); color: #fff; }
-.card .tag:not(.open):not(.when):not(.warn):not(.place) { background: #dfe3e8; }
+.tag.now { background: var(--blue); color: #fff; }
+.card .tag:not(.open):not(.when):not(.warn):not(.place):not(.now) { background: #dfe3e8; }
 
 .empty { background: var(--surface); border-radius: var(--r-card); padding: 26px 22px; margin-top: 12px; }
 .empty p { margin: 0 0 18px; color: var(--sub); }

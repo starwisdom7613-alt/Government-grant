@@ -1,6 +1,7 @@
 // 화면 흐름: 질문 4개 → 결과 → 상세. 모든 판정은 이 브라우저 안에서 한다.
 import { matchItem, regionsFrom, supportKind, sortResults } from './match.js';
 import { splitText, typeLabel, applyLinks, contacts } from './format.js';
+import { periodStatus } from './period.js';
 import { encodeState, decodeState, viewOf } from './state.js';
 import { TAG_SECTIONS, INCOME_OPTIONS, MEDIAN_INCOME } from './codes.js';
 
@@ -258,13 +259,16 @@ function mineLine() {
   return [where, `만 ${answers.age}세`, answers.gender === 'F' ? '여성' : '남성', ...tagNames].join(' · ');
 }
 
-// 신청 기한 글을 보고 표시 색을 고른다
+// 신청 기한을 읽어 오늘 신청할 수 있는지 표시한다
 function deadlineTag(deadline) {
   if (!deadline) return null;
+  const p = periodStatus(deadline);
+  if (p.status === 'open') return el('li', { class: 'tag now', text: `지금 신청 기간 · ${p.end.m}.${p.end.d}까지` });
+  if (p.status === 'always') return el('li', { class: 'tag open', text: '언제든 신청' });
+  if (p.status === 'upcoming') return el('li', { class: 'tag when', text: `${p.start.m}.${p.start.d}부터 신청` });
+  if (p.status === 'closed') return el('li', { class: 'tag', text: '신청 기간 지남' });
   const text = deadline.length > 14 ? `${deadline.slice(0, 13)}…` : deadline;
-  if (/상시|수시|연중/.test(deadline)) return el('li', { class: 'tag open', text: '언제든 신청' });
-  if (/마감|종료/.test(deadline)) return el('li', { class: 'tag', text });
-  return el('li', { class: 'tag when', text });
+  return el('li', { class: /마감|종료/.test(deadline) ? 'tag' : 'tag when', text });
 }
 
 function tagList(it, badges) {
