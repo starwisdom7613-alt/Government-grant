@@ -1,0 +1,12 @@
+{
+  "name": "jiwongeum",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "build": "node pipeline/build.mjs",
+    "serve": "npx --yes serve site"
+  }
+}

@@ -1,0 +1,55 @@
+// 지원금 하나가 사용자 답에 맞는지 판정한다. 브라우저 안에서만 돈다.
+import { SIDO, SIGUNGU } from './codes.js';
+
+function regionOk(item, a) {
+  if (!item.sido) return true; // 전국, 또는 지역을 모르는 경우
+  if (item.sido !== a.sido) return false;
+  return !item.sigungu || item.sigungu === a.sigungu;
+}
+
+export function matchItem(item, a) {
+  const badges = [];
+  if (!regionOk(item, a)) return { ok: false, badges };
+  if (!item.sido && item.regionKnown === false) badges.push('지역 확인 필요');
+
+  const c = item.cond;
+  if (!c) {
+    badges.push('조건 확인 필요');
+    return { ok: true, badges };
+  }
+
+  if (c.gender && a.gender && !c.gender.includes(a.gender)) return { ok: false, badges };
+
+  if (typeof a.age === 'number') {
+    if (c.ageMin !== null && a.age < c.ageMin) return { ok: false, badges };
+    if (c.ageMax !== null && a.age > c.ageMax) return { ok: false, badges };
+  }
+
+  if (c.income) {
+    if (a.income) {
+      if (!c.income.includes(a.income)) return { ok: false, badges };
+    } else {
+      badges.push('소득 조건 있음');
+    }
+  }
+
+  // 제한이 걸린 상황 그룹 중 하나라도 해당하면 보여 준다. 다 맞지는 않으면 표시를 붙인다.
+  // (정부 데이터가 그룹 사이를 "모두 해당"으로 쓰는지 "하나라도"로 쓰는지 불분명해서 놓치지 않는 쪽을 택했다)
+  const tags = a.tags ?? [];
+  const limited = Object.values(c.groups ?? {}).filter((codes) => codes.length > 0);
+  const hit = limited.filter((codes) => codes.some((code) => tags.includes(code))).length;
+  if (limited.length > 0 && hit === 0) return { ok: false, badges };
+  if (hit < limited.length) badges.push('조건 확인 필요');
+
+  return { ok: true, badges };
+}
+
+export function regionsFrom(items) {
+  const sets = Object.fromEntries(SIDO.map((s) => [s, new Set(SIGUNGU[s] ?? [])]));
+  for (const it of items) {
+    if (it.sido && it.sigungu && sets[it.sido]) sets[it.sido].add(it.sigungu);
+  }
+  return Object.fromEntries(
+    Object.entries(sets).map(([sido, set]) => [sido, [...set].sort((x, y) => x.localeCompare(y, 'ko'))]),
+  );
+}

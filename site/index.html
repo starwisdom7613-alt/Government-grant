@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>내 지원금 찾기</title>
+  <meta name="claude:search" content="질문 네 개(사는 곳, 나이와 성별, 해당 상황, 소득)에 답하면 받을 수 있는 정부·지자체 지원금을 쉬운 말 카드로 보여 주는 한국어 웹 페이지. 보조금 찾기, 복지 혜택 검색기. 견본 데이터 30건이 들어 있다.">
+  <meta name="description" content="질문 네 개에 답하면 내가 받을 수 있는 정부·지자체 지원금을 쉬운 말로 알려 드려요.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="shell">
+    <div id="sample-banner" class="banner" hidden>견본 데이터예요. 실제 정부 데이터가 연결되면 사라져요.</div>
+    <header class="top">
+      <a class="brand" href="#">내 지원금 찾기</a>
+      <span id="top-action"></span>
+    </header>
+    <main id="app" tabindex="-1">
+      <p class="loading">지원금 정보를 불러오고 있어요…</p>
+    </main>
+    <footer class="foot">
+      <p id="asof"></p>
+      <p>답하신 내용은 이 기기 밖으로 나가지 않고, 저장하지도 않아요.</p>
+    </footer>
+  </div>
+  <noscript><p class="loading">이 사이트는 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
