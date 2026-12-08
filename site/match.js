@@ -58,15 +58,24 @@ export function regionsFrom(items) {
   );
 }
 
-// 돈으로 직접 받는 지원인가. 깎아 주는 것(감면)과 빌려주는 것(융자)은 뺀다.
-export function isCash(type) {
-  const t = String(type ?? '');
-  return /현금/.test(t.replace(/현금\s*\((감면|융자)[^)]*\)/g, ''));
+// 지원유형을 세 가지로 나눈다: 돈으로 직접 받는 것, 보험, 그 밖.
+// 깎아 주는 것(감면)과 빌려주는 것(융자)은 "그 밖"이다.
+export function supportKind(type) {
+  const parts = String(type ?? '').split('||').map((p) => p.trim());
+  if (parts.some((p) => /^현금/.test(p) && !/\((감면|융자|보험)/.test(p))) return 'cash';
+  if (parts.some((p) => /보험/.test(p))) return 'insurance';
+  return 'other';
 }
 
-// 결과 순서: 돈으로 받는 지원 → 우리 동네 → 확인할 조건이 적은 것
+export function isCash(type) {
+  return supportKind(type) === 'cash';
+}
+
+const KIND_RANK = { cash: 0, insurance: 1, other: 2 };
+
+// 결과 순서: 돈으로 받는 지원 → 보험 → 그 밖. 그 안에서는 우리 동네, 확인할 조건이 적은 것 먼저.
 export function sortResults(rows) {
-  const key = (r) => [isCash(r.it.type) ? 0 : 1, r.it.sido ? 0 : 1, r.m.badges.length];
+  const key = (r) => [KIND_RANK[supportKind(r.it.type)], r.it.sido ? 0 : 1, r.m.badges.length];
   return rows
     .map((r, i) => ({ r, i, k: key(r) }))
     .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2] || a.i - b.i)

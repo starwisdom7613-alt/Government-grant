@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { splitText } from '../site/format.js';
-import { isCash, sortResults } from '../site/match.js';
+import { isCash, supportKind, sortResults } from '../site/match.js';
+import { typeLabel } from '../site/format.js';
 
 test('줄바꿈마다 문단을 나눈다', () => {
   assert.deepEqual(splitText('첫째 줄\n둘째 줄\r\n\n셋째 줄'), ['첫째 줄', '둘째 줄', '셋째 줄']);
@@ -32,7 +33,34 @@ test('빈 값은 빈 배열', () => {
 
 test('isCash: 돈으로 받는 지원만 참', () => {
   for (const t of ['현금', '현금||이용권', '현금(장학금)']) assert.equal(isCash(t), true, t);
-  for (const t of ['현금(감면)', '현금(융자)', '이용권', '서비스', '현물', '', undefined]) assert.equal(isCash(t), false, String(t));
+  for (const t of ['현금(감면)', '현금(융자)', '현금(보험)', '이용권', '서비스', '현물', '', undefined]) assert.equal(isCash(t), false, String(t));
+});
+
+test('supportKind: 현금, 보험, 그 밖으로 나눈다', () => {
+  assert.equal(supportKind('현금'), 'cash');
+  assert.equal(supportKind('현금(장학금)'), 'cash');
+  assert.equal(supportKind('현금||현금(보험)'), 'cash');
+  assert.equal(supportKind('현금(보험)'), 'insurance');
+  assert.equal(supportKind('현금(보험)||서비스(의료)'), 'insurance');
+  assert.equal(supportKind('현금(감면)||현금(융자)'), 'other');
+  assert.equal(supportKind('이용권'), 'other');
+  assert.equal(supportKind(undefined), 'other');
+});
+
+test('sortResults: 현금 다음에 보험, 그다음 나머지', () => {
+  const r = (id, type) => ({ it: { id, type, sido: null, sigungu: null }, m: { ok: true, badges: [] } });
+  const sorted = sortResults([r('service', '서비스'), r('insurance', '현금(보험)'), r('cash', '현금'), r('loan', '현금(융자)')]).map((x) => x.it.id);
+  assert.deepEqual(sorted, ['cash', 'insurance', 'service', 'loan']);
+});
+
+test('typeLabel: 세로줄로 이어진 유형을 읽기 좋게 바꾼다', () => {
+  assert.equal(typeLabel('현금||이용권'), '현금 · 이용권');
+  assert.equal(typeLabel('현금(보험)'), '보험');
+  assert.equal(typeLabel('현금(감면) || 현금(융자)'), '감면 · 융자');
+  assert.equal(typeLabel('서비스(의료)||기타(교육)||기타'), '의료 서비스 · 교육 · 기타');
+  assert.equal(typeLabel('현금||현금'), '현금');
+  assert.equal(typeLabel(''), '');
+  assert.equal(typeLabel(undefined), '');
 });
 
 test('sortResults: 돈으로 받는 지원이 맨 위, 그 안에서는 우리 동네가 먼저', () => {

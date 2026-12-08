@@ -1,6 +1,6 @@
 // 화면 흐름: 질문 4개 → 결과 → 상세. 모든 판정은 이 브라우저 안에서 한다.
-import { matchItem, regionsFrom, isCash, sortResults } from './match.js';
-import { splitText } from './format.js';
+import { matchItem, regionsFrom, supportKind, sortResults } from './match.js';
+import { splitText, typeLabel } from './format.js';
 import { encodeState, decodeState, viewOf } from './state.js';
 import { TAG_SECTIONS, INCOME_OPTIONS, MEDIAN_INCOME } from './codes.js';
 
@@ -273,7 +273,7 @@ function tagList(it, badges) {
     deadlineTag(it.deadline),
     badges.map((b) => el('li', { class: 'tag warn', text: b })),
     it.aud === 'b' ? el('li', { class: 'tag', text: '사업자용' }) : null,
-    it.type ? el('li', { class: 'tag', text: it.type }) : null,
+    typeLabel(it.type) ? el('li', { class: 'tag', text: typeLabel(it.type) }) : null,
   );
 }
 
@@ -328,16 +328,20 @@ function viewResults() {
     },
   });
 
-  // 돈으로 받는 지원을 따로 묶어 맨 위에 보여 준다
+  // 돈으로 받는 지원 → 보험 → 그 밖의 순서로 묶어 보여 준다
   const visible = list.slice(0, shown);
-  const cash = visible.filter((r) => isCash(r.it.type));
-  const others = visible.filter((r) => !isCash(r.it.type));
-  const cashTotal = list.filter((r) => isCash(r.it.type)).length;
-  const sections = cashTotal > 0 && cashTotal < list.length
-    ? [
-      cash.length ? [el('h2', { class: 'section' }, '돈으로 받는 지원 ', el('span', { text: String(cashTotal) })), el('ul', { class: 'cards' }, cash.map(card))] : null,
-      others.length ? [el('h2', { class: 'section' }, '그 밖의 지원 ', el('span', { text: String(list.length - cashTotal) })), el('ul', { class: 'cards' }, others.map(card))] : null,
-    ]
+  const groups = [['cash', '돈으로 받는 지원'], ['insurance', '보험으로 받는 지원'], ['other', '그 밖의 지원']]
+    .map(([kind, title]) => ({
+      title,
+      total: list.filter((r) => supportKind(r.it.type) === kind).length,
+      rows: visible.filter((r) => supportKind(r.it.type) === kind),
+    }))
+    .filter((g) => g.total > 0);
+  const sections = groups.length > 1
+    ? groups.filter((g) => g.rows.length > 0).map((g) => [
+      el('h2', { class: 'section' }, `${g.title} `, el('span', { text: String(g.total) })),
+      el('ul', { class: 'cards' }, g.rows.map(card)),
+    ])
     : [el('div', { style: 'height:20px' }), el('ul', { class: 'cards' }, visible.map(card))];
 
   const rest = list.length - shown;

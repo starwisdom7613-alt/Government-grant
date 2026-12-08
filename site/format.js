@@ -20,3 +20,13 @@ export function splitText(value) {
   }
   return out;
 }
+
+// "현금||서비스(의료)" 같은 지원유형을 "현금 · 의료 서비스"처럼 읽기 좋게 바꾼다.
+export function typeLabel(type) {
+  const parts = String(type ?? '').split('||').map((p) => p.trim()).filter(Boolean).map((p) => {
+    const m = p.match(/^(현금|서비스|기타)\(([^)]+)\)$/);
+    if (!m) return p;
+    return m[1] === '서비스' ? `${m[2]} 서비스` : m[2];
+  });
+  return [...new Set(parts)].join(' · ');
+}
