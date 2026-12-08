@@ -266,6 +266,7 @@ function tagList(it, badges) {
   return el('ul', { class: 'tags' },
     deadlineTag(it.deadline),
     badges.map((b) => el('li', { class: 'tag warn', text: b })),
+    it.aud === 'b' ? el('li', { class: 'tag', text: '사업자용' }) : null,
     it.type ? el('li', { class: 'tag', text: it.type }) : null,
   );
 }

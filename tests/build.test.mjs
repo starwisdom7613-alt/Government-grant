@@ -24,6 +24,7 @@ test('목록 항목의 기본 모양', () => {
       gender: null, ageMin: 19, ageMax: 34, income: ['JA0201', 'JA0202'],
       groups: { family: [], household: ['JA0412'], school: [], work: [], farm: [], biz: [] },
     },
+    aud: 'p',
   });
 });
 
@@ -168,4 +169,22 @@ test('견본 데이터는 금액 한 마디를 담고 있다', () => {
   const r = assemble(sample.list, sample.detail, sample.conditions, sample.cache, NOW);
   assert.ok(r.index.items.filter((i) => i.short).length >= 25);
   assert.ok(r.index.items.every((i) => !i.short || i.short.length <= 16));
+});
+
+test('사용자구분으로 개인용(p)·사업자용(b)을 나눈다', () => {
+  assert.equal(item('A001').aud, 'p');
+  assert.equal(item('B002').aud, 'p');
+  assert.equal(item('C003').aud, 'b');
+  assert.equal(item('D004').aud, 'pb');
+});
+
+test('사용자구분이 비었거나 모르는 값이면 aud를 넣지 않는다', () => {
+  const list = [{ ...fx.list[0], 사용자구분: '' }, { ...fx.list[1], 사용자구분: '기타' }, { ...fx.list[2], 사용자구분: undefined }];
+  const r = assemble(list, [], [], {}, NOW);
+  assert.ok(r.index.items.every((i) => !('aud' in i)));
+});
+
+test('견본 데이터는 모두 개인용이다', () => {
+  const r = assemble(sample.list, sample.detail, sample.conditions, sample.cache, NOW);
+  assert.ok(r.index.items.every((i) => i.aud === 'p'));
 });

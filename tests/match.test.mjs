@@ -104,6 +104,25 @@ test('아무 상황도 고르지 않아도 제한 없는 지원금은 해당', (
   assert.equal(ok(item(), me({ tags: [] })), true);
 });
 
+test('사업자 전용 지원금은 가게·창업 상황을 고른 사람에게만 보인다', () => {
+  const biz = item({ aud: 'b' });
+  assert.equal(ok(biz, me({ tags: [] })), false);
+  assert.equal(ok(biz, me({ tags: ['JA0412'] })), false);
+  assert.equal(ok(biz, me({ tags: ['JA1102'] })), true);
+  assert.equal(ok(biz, me({ tags: ['JA1101'] })), true);
+});
+
+test('개인용, 겸용, 구분을 모르는 지원금은 그대로 보인다', () => {
+  assert.equal(ok(item({ aud: 'p' }), me()), true);
+  assert.equal(ok(item({ aud: 'pb' }), me()), true);
+  assert.equal(ok(item(), me()), true);
+});
+
+test('사업자 전용이어도 다른 조건은 그대로 따진다', () => {
+  const biz = item({ aud: 'b', sido: '부산광역시' });
+  assert.equal(ok(biz, me({ tags: ['JA1102'] })), false);
+});
+
 test('regionsFrom: 17개 시·도와 전국 시·군·구가 항상 있다', () => {
   const r = regionsFrom([]);
   assert.equal(Object.keys(r).length, 17);

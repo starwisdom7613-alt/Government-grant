@@ -116,7 +116,7 @@ ROWS.forEach(([name, field, type, orgType, org, who, what, how, deadline, url, c
     서비스ID: id, 서비스명: name, 서비스분야: field, 지원유형: type,
     소관기관유형: orgType, 소관기관명: org, 수정일시: '2026-12-08 00:00:00',
     지원대상: who, 선정기준: '', 지원내용: what, 신청방법: how, 신청기한: deadline,
-    서비스목적요약: what, 상세조회URL: '',
+    서비스목적요약: what, 상세조회URL: '', 사용자구분: '개인',
   });
   detail.push({ 서비스ID: id, 구비서류: '', 문의처: org, 온라인신청사이트URL: url ?? '' });
   if (cond) conditions.push({ 서비스ID: id, ...cond });

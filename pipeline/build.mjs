@@ -13,6 +13,14 @@ const text = (v) => (v === null || v === undefined ? '' : String(v).trim());
 const httpsOnly = (v) => (/^https:\/\/[^\s]+$/i.test(text(v)) ? text(v) : null);
 const firstLine = (v, n) => text(v).replace(/\s+/g, ' ').slice(0, n);
 
+// 사용자구분(개인, 가구, 소상공인, 법인/시설/단체 …)을 개인용 p, 사업자용 b로 줄인다
+function audience(value) {
+  const v = text(value);
+  const personal = /개인|가구/.test(v);
+  const business = /소상공인|법인|시설|단체|기업|사업자/.test(v);
+  return `${personal ? 'p' : ''}${business ? 'b' : ''}`;
+}
+
 function seoulDate(now) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(now);
 }
@@ -46,6 +54,7 @@ export function assemble(list, details, conds, cache, now) {
       deadline: firstLine(svc.신청기한, 60),
       cond: normalizeConditions(condById.get(id)),
       ...(summary?.short ? { short: summary.short } : {}),
+      ...(audience(svc.사용자구분) ? { aud: audience(svc.사용자구분) } : {}),
     });
 
     outDetails.push({

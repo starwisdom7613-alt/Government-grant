@@ -1,6 +1,8 @@
 // 지원금 하나가 사용자 답에 맞는지 판정한다. 브라우저 안에서만 돈다.
 import { SIDO, SIGUNGU } from './codes.js';
 
+const BIZ_TAGS = ['JA1101', 'JA1102', 'JA1103'];
+
 function regionOk(item, a) {
   if (!item.sido) return true; // 전국, 또는 지역을 모르는 경우
   if (item.sido !== a.sido) return false;
@@ -10,6 +12,8 @@ function regionOk(item, a) {
 export function matchItem(item, a) {
   const badges = [];
   if (!regionOk(item, a)) return { ok: false, badges };
+  // 사업자 전용 지원금은 가게·창업 상황을 고른 사람에게만 보여 준다
+  if (item.aud === 'b' && !(a.tags ?? []).some((t) => BIZ_TAGS.includes(t))) return { ok: false, badges };
   if (!item.sido && item.regionKnown === false) badges.push('지역 확인 필요');
 
   const c = item.cond;
