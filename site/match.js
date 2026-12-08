@@ -81,22 +81,7 @@ export function audienceOf(item) {
   return { personal: aud.includes('p'), business: aud.includes('b') };
 }
 
-// 생활에 얼마나 급한 분야인가 (제작자의 판단). 생계·주거·의료가 가장 높다.
-const FIELD_NEED = {
-  '생활안정': 3, '주거·자립': 3, '보건·의료': 3,
-  '임신·출산': 2.5, '보육·교육': 2.5, '보호·돌봄': 2.5,
-  '고용·창업': 2,
-  '농림축산어업': 1, '문화·환경': 1,
-  '행정·안전': 0.5,
-};
-
-// 정렬 점수: 사람들이 많이 찾아본 것(조회수)이 먼저, 그다음 급한 분야.
-// 정부 데이터에 신청 건수는 없어서 조회수를 대신 쓴다. 조회수는 10배 늘 때마다 1점.
-export function needScore(item) {
-  const views = Number(item.views);
-  const popularity = Math.log10((Number.isFinite(views) && views > 0 ? views : 0) + 1);
-  return popularity + (FIELD_NEED[item.field] ?? 1) * 0.4;
-}
+const viewsOf = (it) => (Number.isFinite(Number(it.views)) && Number(it.views) > 0 ? Number(it.views) : 0);
 
 // 내가 고른 시·군·구 → 시·도 → 전국 → 지역 모름
 function regionRank(it) {
@@ -107,12 +92,12 @@ function regionRank(it) {
 
 // 결과 순서: 돈으로 받는 지원 → 보험 → 그 밖.
 // 묶음 안에서는 내가 고른 지역이 먼저. 그 안에서 지금 신청 기간인 것(마감이 가까운 순)
-// → 언제나 신청 → 날짜 모름 → 기간 지남. 여기까지 같으면 많이 찾아보고 급한 것(needScore)부터.
+// → 언제나 신청 → 날짜 모름 → 기간 지남. 여기까지 같으면 조회수가 많은 순서.
 export function sortResults(rows, today = seoulToday()) {
   const key = (r) => {
     const p = periodStatus(r.it.deadline, today);
     const end = p.end ? p.end.y * 10000 + p.end.m * 100 + p.end.d : 0;
-    return [KIND_RANK[supportKind(r.it.type)], regionRank(r.it), PERIOD_RANK[p.status], end, -needScore(r.it), r.m.badges.length];
+    return [KIND_RANK[supportKind(r.it.type)], regionRank(r.it), PERIOD_RANK[p.status], end, -viewsOf(r.it), r.m.badges.length];
   };
   return rows
     .map((r, i) => ({ r, i, k: key(r) }))

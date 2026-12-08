@@ -416,7 +416,7 @@ function viewResults(restore = true) {
         fields.map((f) => chip(f, f, all.filter((r) => r.it.field === f).length)))
       : null,
     sections,
-    all.length > 0 ? el('p', { class: 'note', text: '많이 찾아본 지원금이 먼저 나와요. 받을 가능성이 있는 지원금이고, 실제로 받을 수 있는지는 신청하는 곳에서 심사해요.' }) : null,
+    all.length > 0 ? el('p', { class: 'note', text: '같은 조건이면 조회수가 많은 지원금이 먼저 나와요. 받을 가능성이 있는 지원금이고, 실제로 받을 수 있는지는 신청하는 곳에서 심사해요.' }) : null,
     rest > 0
       ? el('div', { class: 'actions' }, el('button', {
         class: 'primary', type: 'button', text: `${Math.min(rest, PAGE_SIZE)}개 더 보기`,

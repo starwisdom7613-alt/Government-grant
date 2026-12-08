@@ -85,16 +85,7 @@ test('sortResults: 지역을 모르는 지원금은 전국 지원금 뒤', () =>
   assert.deepEqual(sortResults([r('unknown', false), r('national', true)], TODAY).map((x) => x.it.id), ['national', 'unknown']);
 });
 
-test('needScore: 조회수가 많을수록, 생활에 급한 분야일수록 높다', async () => {
-  const { needScore } = await import('../site/match.js');
-  assert.ok(needScore({ views: 100000, field: '문화·환경' }) > needScore({ views: 100, field: '문화·환경' }));
-  assert.ok(needScore({ views: 1000, field: '생활안정' }) > needScore({ views: 1000, field: '문화·환경' }));
-  assert.ok(needScore({ views: 50000, field: '문화·환경' }) > needScore({ views: 500, field: '생활안정' }));
-  assert.equal(needScore({}), needScore({ views: 0, field: '없는 분야' }));
-  assert.ok(Number.isFinite(needScore({ views: 'abc', field: undefined })));
-});
-
-test('sortResults: 같은 조건이면 조회수 많고 필요한 것부터', () => {
+test('sortResults: 조회수가 같으면 원래 순서를 지킨다', () => {
   const r = (id, views, field = '생활안정') => ({
     it: { id, type: '현금', deadline: '상시신청', field, views, sido: null, sigungu: null, regionKnown: true }, m: { ok: true, badges: [] },
   });
@@ -112,4 +103,17 @@ test('sortResults: 조회수는 지역·신청 기간 순서를 넘지 못한다
     r('local-quiet', 1, '상시신청', '서울특별시'),
   ], TODAY).map((x) => x.it.id);
   assert.deepEqual(sorted, ['local-quiet', 'national-open', 'national-popular']);
+});
+
+test('sortResults: 같은 조건이면 분야와 상관없이 조회수가 많은 순서', () => {
+  const r = (id, views, field) => ({
+    it: { id, type: '현금', deadline: '상시신청', field, views, sido: null, sigungu: null, regionKnown: true }, m: { ok: true, badges: [] },
+  });
+  const sorted = sortResults([
+    r('living-2999', 2999, '생활안정'),
+    r('culture-3000', 3000, '문화·환경'),
+    r('admin-9000', 9000, '행정·안전'),
+    r('no-views', undefined, '생활안정'),
+  ], TODAY).map((x) => x.it.id);
+  assert.deepEqual(sorted, ['admin-9000', 'culture-3000', 'living-2999', 'no-views']);
 });
