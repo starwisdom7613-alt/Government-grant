@@ -273,7 +273,7 @@ function deadlineTag(deadline) {
 
 function tagList(it, badges) {
   return el('ul', { class: 'tags' },
-    it.sido ? el('li', { class: 'tag place', text: '우리 동네' }) : null,
+    it.sido ? el('li', { class: 'tag place', text: it.sigungu || it.sido }) : null,
     deadlineTag(it.deadline),
     badges.map((b) => el('li', { class: 'tag warn', text: b })),
     it.aud === 'b' ? el('li', { class: 'tag', text: '사업자용' }) : null,

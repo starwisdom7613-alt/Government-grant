@@ -61,3 +61,26 @@ test('sortResults: 지금 신청 기간인 것 → 언제나 신청 → 날짜 �
   ], TODAY).map((x) => x.it.id);
   assert.deepEqual(sorted, ['open-soon', 'open-late', 'always', 'unknown', 'closed', 'service-open']);
 });
+
+test('sortResults: 같은 묶음 안에서는 내가 고른 지역이 먼저, 그 안에서 신청 기간 순서', () => {
+  const r = (id, deadline, sido, sigungu, type = '현금') => ({
+    it: { id, type, deadline, sido: sido ?? null, sigungu: sigungu ?? null, regionKnown: true }, m: { ok: true, badges: [] },
+  });
+  const sorted = sortResults([
+    r('national-open', '2026.12.1.~2026.12.10.'),
+    r('national-always', '상시신청'),
+    r('sido-always', '상시신청', '서울특별시'),
+    r('sido-open', '2026.12.1.~2026.12.20.', '서울특별시'),
+    r('gu-unknown', '공고에 따름', '서울특별시', '강남구'),
+    r('gu-open', '2026.12.1.~2026.12.31.', '서울특별시', '강남구'),
+    r('service-gu-open', '2026.12.1.~2026.12.31.', '서울특별시', '강남구', '서비스'),
+  ], TODAY).map((x) => x.it.id);
+  assert.deepEqual(sorted, [
+    'gu-open', 'gu-unknown', 'sido-open', 'sido-always', 'national-open', 'national-always', 'service-gu-open',
+  ]);
+});
+
+test('sortResults: 지역을 모르는 지원금은 전국 지원금 뒤', () => {
+  const r = (id, regionKnown) => ({ it: { id, type: '현금', deadline: '상시', sido: null, sigungu: null, regionKnown }, m: { ok: true, badges: [] } });
+  assert.deepEqual(sortResults([r('unknown', false), r('national', true)], TODAY).map((x) => x.it.id), ['national', 'unknown']);
+});
