@@ -290,7 +290,8 @@ details.help p { margin: 0 0 14px; }
 .tag.open { background: var(--green-soft); color: var(--green-ink); }
 .tag.when { background: var(--blue-soft); color: var(--blue); }
 .tag.warn { background: var(--amber-soft); color: var(--amber-ink); }
-.card .tag:not(.open):not(.when):not(.warn) { background: #dfe3e8; }
+.tag.place { background: var(--ink); color: #fff; }
+.card .tag:not(.open):not(.when):not(.warn):not(.place) { background: #dfe3e8; }
 
 .empty { background: var(--surface); border-radius: var(--r-card); padding: 26px 22px; margin-top: 12px; }
 .empty p { margin: 0 0 18px; color: var(--sub); }
@@ -301,18 +302,26 @@ details.help p { margin: 0 0 14px; }
 .hero { background: var(--blue-soft); border-radius: var(--r-card); padding: 22px; margin: 18px 0 0; }
 .hero .label { font-size: 14px; font-weight: 700; color: var(--blue); margin: 0 0 2px; }
 .hero .big { font-size: 34px; line-height: 1.2; font-weight: 900; letter-spacing: -0.035em; color: var(--ink); margin: 0; }
-.hero .more { font-size: 15px; color: var(--sub); margin: 8px 0 0; white-space: pre-line; }
+.hero .big + .lines { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(36, 88, 230, 0.18); }
+
+/* 긴 글: 문단마다 한 줄씩, 읽기 편한 크기로 */
+.lines { margin: 6px 0 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.7; font-weight: 500; color: var(--ink); letter-spacing: -0.005em; }
+.lines.list li { position: relative; padding-left: 14px; }
+.lines.list li + li { margin-top: 8px; }
+.lines.list li::before { content: ""; position: absolute; left: 0; top: 0.7em; width: 5px; height: 5px; border-radius: 50%; background: var(--blue); }
 
 .rows { margin: 8px 0 0; }
 .rows div { padding: 18px 0; border-bottom: 1px solid var(--line); }
 .rows div:last-child { border-bottom: 0; }
 .rows dt { color: var(--mute); font-size: 14px; font-weight: 700; }
-.rows dd { margin: 4px 0 0; font-size: 17px; font-weight: 600; white-space: pre-line; }
+.rows dd { margin: 0; }
+.rows .lines.list li::before { background: var(--mute); }
 
 .raw { margin-top: 8px; background: var(--surface); border-radius: var(--r-ctl); padding: 0 18px; }
 .raw > summary { cursor: pointer; min-height: 56px; display: flex; align-items: center; font-weight: 700; }
 .raw h3 { font-size: 14px; color: var(--mute); margin: 14px 0 4px; }
-.raw p { margin: 0 0 4px; white-space: pre-line; color: var(--sub); font-size: 15px; }
+.raw .lines { color: var(--sub); font-size: 15px; margin: 0 0 4px; }
+.raw .lines.list li::before { background: var(--mute); }
 .raw > :last-child { padding-bottom: 18px; }
 
 .foot { color: var(--mute); font-size: 13px; padding: 20px 22px 32px; }

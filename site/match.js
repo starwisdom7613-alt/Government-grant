@@ -57,3 +57,18 @@ export function regionsFrom(items) {
     Object.entries(sets).map(([sido, set]) => [sido, [...set].sort((x, y) => x.localeCompare(y, 'ko'))]),
   );
 }
+
+// 돈으로 직접 받는 지원인가. 깎아 주는 것(감면)과 빌려주는 것(융자)은 뺀다.
+export function isCash(type) {
+  const t = String(type ?? '');
+  return /현금/.test(t.replace(/현금\s*\((감면|융자)[^)]*\)/g, ''));
+}
+
+// 결과 순서: 돈으로 받는 지원 → 우리 동네 → 확인할 조건이 적은 것
+export function sortResults(rows) {
+  const key = (r) => [isCash(r.it.type) ? 0 : 1, r.it.sido ? 0 : 1, r.m.badges.length];
+  return rows
+    .map((r, i) => ({ r, i, k: key(r) }))
+    .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2] || a.i - b.i)
+    .map((x) => x.r);
+}

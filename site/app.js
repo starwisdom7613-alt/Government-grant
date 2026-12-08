@@ -1,5 +1,6 @@
 // 화면 흐름: 질문 4개 → 결과 → 상세. 모든 판정은 이 브라우저 안에서 한다.
-import { matchItem, regionsFrom } from './match.js';
+import { matchItem, regionsFrom, isCash, sortResults } from './match.js';
+import { splitText } from './format.js';
 import { encodeState, decodeState, viewOf } from './state.js';
 import { TAG_SECTIONS, INCOME_OPTIONS, MEDIAN_INCOME } from './codes.js';
 
@@ -240,11 +241,15 @@ function viewIncome() {
 // --- 결과 ---------------------------------------------------------------
 
 function matched() {
-  const rank = (it) => (it.sigungu ? 0 : it.sido ? 1 : 2); // 내 동네 지원금을 먼저
-  return items
-    .map((it) => ({ it, m: matchItem(it, answers) }))
-    .filter((r) => r.m.ok)
-    .sort((a, b) => rank(a.it) - rank(b.it) || a.m.badges.length - b.m.badges.length);
+  return sortResults(items.map((it) => ({ it, m: matchItem(it, answers) })).filter((r) => r.m.ok));
+}
+
+// 긴 글을 문단으로 나눠 보여 준다. 한 문단이면 그냥 글, 여러 문단이면 목록.
+function paragraphs(text, cls = 'lines') {
+  const parts = splitText(text);
+  if (parts.length === 0) return null;
+  if (parts.length === 1) return el('p', { class: cls, text: parts[0] });
+  return el('ul', { class: `${cls} list` }, parts.map((t) => el('li', { text: t })));
 }
 
 function mineLine() {
@@ -264,6 +269,7 @@ function deadlineTag(deadline) {
 
 function tagList(it, badges) {
   return el('ul', { class: 'tags' },
+    it.sido ? el('li', { class: 'tag place', text: '우리 동네' }) : null,
     deadlineTag(it.deadline),
     badges.map((b) => el('li', { class: 'tag warn', text: b })),
     it.aud === 'b' ? el('li', { class: 'tag', text: '사업자용' }) : null,
@@ -322,15 +328,15 @@ function viewResults() {
     },
   });
 
-  // 우리 동네 지원금을 따로 묶어 먼저 보여 준다
+  // 돈으로 받는 지원을 따로 묶어 맨 위에 보여 준다
   const visible = list.slice(0, shown);
-  const local = visible.filter((r) => r.it.sido);
-  const national = visible.filter((r) => !r.it.sido);
-  const localTotal = list.filter((r) => r.it.sido).length;
-  const sections = localTotal > 0 && localTotal < list.length
+  const cash = visible.filter((r) => isCash(r.it.type));
+  const others = visible.filter((r) => !isCash(r.it.type));
+  const cashTotal = list.filter((r) => isCash(r.it.type)).length;
+  const sections = cashTotal > 0 && cashTotal < list.length
     ? [
-      local.length ? [el('h2', { class: 'section' }, '우리 동네 지원금 ', el('span', { text: String(localTotal) })), el('ul', { class: 'cards' }, local.map(card))] : null,
-      national.length ? [el('h2', { class: 'section' }, '전국 지원금 ', el('span', { text: String(list.length - localTotal) })), el('ul', { class: 'cards' }, national.map(card))] : null,
+      cash.length ? [el('h2', { class: 'section' }, '돈으로 받는 지원 ', el('span', { text: String(cashTotal) })), el('ul', { class: 'cards' }, cash.map(card))] : null,
+      others.length ? [el('h2', { class: 'section' }, '그 밖의 지원 ', el('span', { text: String(list.length - cashTotal) })), el('ul', { class: 'cards' }, others.map(card))] : null,
     ]
     : [el('div', { style: 'height:20px' }), el('ul', { class: 'cards' }, visible.map(card))];
 
@@ -406,12 +412,12 @@ async function viewDetail(id) {
     el('div', { class: 'hero' },
       el('p', { class: 'label', text: '얼마나 받나요' }),
       it.short ? el('p', { class: 'big', text: it.short }) : null,
-      el('p', { class: it.short ? 'more' : 'big', style: it.short ? null : 'font-size:22px;line-height:1.4', text: amount })),
-    el('dl', { class: 'rows' }, rows.map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: v })))),
+      paragraphs(amount)),
+    el('dl', { class: 'rows' }, rows.map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', {}, paragraphs(v))))),
     rawRows.length > 0
       ? el('details', { class: 'raw' },
         el('summary', { text: '공고 원문 보기' }),
-        rawRows.map(([k, v]) => [el('h3', { text: k }), el('p', { text: v })]))
+        rawRows.map(([k, v]) => [el('h3', { text: k }), paragraphs(v)]))
       : null,
     d?.updated ? el('p', { class: 'note', text: `이 정보가 마지막으로 바뀐 날 ${d.updated}` }) : null,
     safeUrl
