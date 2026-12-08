@@ -12,8 +12,30 @@ const PAGE_SIZE = 30;
 let items = [];
 let regions = {};
 let answers = {};
-let fieldFilter = null;
-let shown = PAGE_SIZE;
+let currentView = null;
+
+// 결과 화면에서 보던 자리: 고른 분야, 펼친 개수, 스크롤 위치.
+// 카드에 들어갔다 나와도, 새로 고침해도 그대로 돌아오게 이 기기에만 잠깐 기억한다.
+const PLACE_KEY = 'jw-place';
+const freshPlace = (key) => ({ key, filter: null, shown: PAGE_SIZE, y: 0, x: 0 });
+let place = freshPlace(null);
+try {
+  const saved = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null');
+  if (saved && typeof saved === 'object' && typeof saved.key === 'string') {
+    place = {
+      key: saved.key,
+      filter: typeof saved.filter === 'string' ? saved.filter : null,
+      shown: Number.isInteger(saved.shown) && saved.shown >= PAGE_SIZE ? saved.shown : PAGE_SIZE,
+      y: Number(saved.y) > 0 ? Number(saved.y) : 0,
+      x: Number(saved.x) > 0 ? Number(saved.x) : 0,
+    };
+  }
+} catch { /* 기억해 둔 게 없거나 저장소를 못 쓰면 처음부터 */ }
+function savePlace() {
+  try {
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify(place));
+  } catch { /* 저장을 못 해도 화면은 그대로 쓴다 */ }
+}
 
 // --- 작은 도구 ---------------------------------------------------------
 
@@ -219,8 +241,6 @@ function incomeTable() {
 function viewIncome() {
   const pick = (income) => () => {
     answers = { ...answers, income };
-    fieldFilter = null;
-    shown = PAGE_SIZE;
     go('results');
   };
   show(
@@ -292,11 +312,15 @@ function card({ it, m }) {
     ));
 }
 
-function viewResults() {
+function viewResults(restore = true) {
   const all = matched();
   const fields = [...new Set(all.map((r) => r.it.field))].sort((a, b) => a.localeCompare(b, 'ko'));
-  if (fieldFilter && !fields.includes(fieldFilter)) fieldFilter = null;
-  const list = fieldFilter ? all.filter((r) => r.it.field === fieldFilter) : all;
+  // 답이 바뀌었으면 보던 자리는 버리고 처음부터
+  const key = encodeState(answers);
+  if (place.key !== key) place = freshPlace(key);
+  if (place.filter && !fields.includes(place.filter)) place.filter = null;
+  const list = place.filter ? all.filter((r) => r.it.field === place.filter) : all;
+  if (place.shown > PAGE_SIZE && place.shown - PAGE_SIZE >= list.length) place.shown = PAGE_SIZE;
 
   setTopAction(el('button', { class: 'link', type: 'button', text: '답 고치기', onclick: () => go('region') }));
 
@@ -324,16 +348,17 @@ function viewResults() {
   });
 
   const chip = (label, value, count) => el('button', {
-    class: 'choice', type: 'button', text: `${label} ${count}`, 'aria-pressed': String(fieldFilter === value),
+    class: 'choice', type: 'button', text: `${label} ${count}`, 'aria-pressed': String(place.filter === value),
     onclick: () => {
-      fieldFilter = value;
-      shown = PAGE_SIZE;
+      place.filter = value;
+      place.shown = PAGE_SIZE;
+      place.y = 0;
       viewResults();
     },
   });
 
   // 돈으로 받는 지원 → 보험 → 그 밖의 순서로 묶어 보여 준다
-  const visible = list.slice(0, shown);
+  const visible = list.slice(0, place.shown);
   const groups = [['cash', '돈으로 받는 지원'], ['insurance', '보험으로 받는 지원'], ['other', '그 밖의 지원']]
     .map(([kind, title]) => ({
       title,
@@ -348,7 +373,7 @@ function viewResults() {
     ])
     : [el('div', { style: 'height:20px' }), el('ul', { class: 'cards' }, visible.map(card))];
 
-  const rest = list.length - shown;
+  const rest = list.length - place.shown;
   show(
     el('p', { class: 'mine', text: mineLine() }),
     el('h1', {}, '받을 수 있는 지원금', el('br'), el('span', { class: 'num', text: `${all.length}개` }), '를 찾았어요'),
@@ -364,16 +389,23 @@ function viewResults() {
       ? el('div', { class: 'actions' }, el('button', {
         class: 'primary', type: 'button', text: `${Math.min(rest, PAGE_SIZE)}개 더 보기`,
         onclick: () => {
-          shown += PAGE_SIZE;
-          const y = window.scrollY;
+          place.shown += PAGE_SIZE;
+          place.y = window.scrollY;
           viewResults();
-          window.scrollTo(0, y);
         },
       }))
       : null,
   );
-}
 
+  // 보던 자리로 돌아간다
+  const filters = app.querySelector('.filters');
+  if (filters) {
+    filters.scrollLeft = place.x;
+    filters.addEventListener('scroll', () => { place.x = filters.scrollLeft; }, { passive: true });
+  }
+  if (restore && place.y > 0) window.scrollTo(0, place.y);
+  savePlace();
+}
 // --- 상세 ---------------------------------------------------------------
 
 async function viewDetail(id) {
@@ -445,17 +477,22 @@ async function viewDetail(id) {
 // --- 길 찾기 ------------------------------------------------------------
 
 function render() {
+  if (currentView === 'results') savePlace();
   answers = decodeState(location.hash, regions);
   const { view, id } = viewOf(location.hash);
   const missing = firstMissing(answers);
   const order = [...STEPS, 'results'];
 
-  if (view === 'detail' && id) return viewDetail(id);
+  if (view === 'detail' && id) {
+    currentView = 'detail';
+    return viewDetail(id);
+  }
 
   // 아직 답하지 않은 질문보다 뒤 화면은 열지 않는다
   let target = view && view !== 'detail' ? view : missing ?? 'results';
   if (missing && order.indexOf(target) > order.indexOf(missing)) target = missing;
 
+  currentView = target;
   if (target === 'region') return viewRegion();
   if (target === 'age') return viewAge();
   if (target === 'tags') return viewTags();
@@ -482,6 +519,11 @@ async function start() {
     );
     return;
   }
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.addEventListener('scroll', () => {
+    if (currentView === 'results') place.y = window.scrollY;
+  }, { passive: true });
+  window.addEventListener('pagehide', savePlace);
   window.addEventListener('hashchange', render);
   render();
 }
